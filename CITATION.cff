@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "Please cite this release when using the simulation software."
+title: "Obstructed beam fidelity: intensity and spatial coherence after partial blockage"
+authors:
+  - family-names: Hamam
+    given-names: Habib
+version: 1.0.0
+doi: 10.5281/zenodo.25760111
+repository-code: https://github.com/hamamh66/obstructed-beam-fidelity
+license: MIT
