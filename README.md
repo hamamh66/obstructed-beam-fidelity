@@ -1,12 +1,12 @@
 # Obstructed beam fidelity
 
-Habib Hamam · v1.2.0 · MIT · [Archived release](https://doi.org/10.5281/zenodo.25773151)
+Habib Hamam · v1.3.0 · MIT
 
 Replication software for *Where does the damage go? Intensity and coherence in the self-healing of obstructed beams*. All inputs are synthetic. No external data or network access is needed after installation.
 
 ## Run
 
-Use Python 3.12 in a fresh environment. Install the numerical dependencies with `python -m pip install -r requirements.txt`. Run `python reproduce.py` for groups A–D and then `python receiver.py` for the new tests from this folder or open the executed notebook in Jupyter and run all cells. Allow about 6 GB of memory and 30 minutes. Reference PDFs and results.json are supplied at the top level. Regenerated copies go to outputs/ (on Colab, /content/outputs). Run `python validate.py` to check reference data and, if available, regenerated data.
+Use Python 3.12 in a fresh environment. Install the numerical dependencies with `python -m pip install -r requirements.txt`. Run `python reproduce.py` for groups A–D `python receiver.py` for the receiver tests and `python limit.py` for the low-coherence limit from this folder or open the executed notebook in Jupyter and run all cells. Allow about 6 GB of memory and one hour. Reference PDFs and results.json are supplied at the top level. Regenerated copies go to outputs/ (on Colab, /content/outputs). Run `python validate.py` to check reference data and, if available, regenerated data.
 
 ## Reading results.json
 
@@ -19,9 +19,13 @@ Use Python 3.12 in a fresh environment. Install the numerical dependencies with 
 
 B is squared intensity affinity. C compares squared coherence moduli over lit points. Neither captures all phase information. Values near unity depend on the chosen measurement. Random sampling uses a fixed seed, but near ties and numerical libraries may change sampled references. The checks use tolerances.
 
-## Receiver checks in version 1.2.0
+## Low-coherence limit
 
-Use Obstructed_Beam_Damage_v4.ipynb. Its first twelve executed cells retain the supplied v1.1.0 simulations, while section 6 runs independently. The optional older v2 notebook in the Git history applies only to the earlier release.
+limit.json contains the limit computed from source-intensity autocorrelations (predictions), a sweep of the obstructed vortex over eleven coherence widths, two observation rules and four relative intensity thresholds (sweep), and repeats on finer grids at the two experimental widths (finer). Fig5_limit.pdf shows the sweep.
+
+## Receiver checks
+
+Use Obstructed_Beam_Damage_v5.ipynb. Sections 6 and 7 run independently of the others.
 
 - interference.json contains 192 field and mask pairs evaluated at two planes. The modal and phase terms sum to sqrt(B) − sqrt(F).
 - controls.json reports 5,000 Poisson trials for each of ten settings and a missing-power bound checked on 200 apertures. Independent arms or arbitrary phase masks do not generally measure fidelity.

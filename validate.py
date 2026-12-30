@@ -1,4 +1,4 @@
-"""Regression checks for obstructed-beam-fidelity 1.2.0."""
+"""Regression checks for obstructed-beam-fidelity 1.3.0."""
 from pathlib import Path
 import json
 import numpy as np
@@ -65,3 +65,15 @@ for folder in [Path('.'),Path('outputs')]:
     assert d['apertures']==200 and d['violation']<1e-10 and len(d['poisson'])==10
     assert max(r['rmse'] for r in d['poisson'])<.021
     print(folder,'receiver, noise, collection, vortex and reference tests passed')
+
+d=json.loads(Path('limit.json').read_text())
+np.testing.assert_allclose([d['predictions'][k] for k in ('four_lobed_half','four_lobed_quarter_open')],[np.sqrt(2/3),2/3],atol=1e-4)
+for r in d['sweep']:
+    if r['delta']==.1:
+        for k in ('opposite','double'):
+            for c in r[k].values(): assert abs(c-d['predictions'][f"vortex_{r['angle']}"])<.013
+for r in d['finer']:
+    q=next(z for z in d['sweep'] if (z['angle'],z['delta'])==(r['angle'],r['delta']))
+    for k in ('opposite','double'):
+        for t in ('0.001','0.01'): assert abs(r[k][t]-q[k][t])<.005
+print('Low-coherence limit tests passed')
