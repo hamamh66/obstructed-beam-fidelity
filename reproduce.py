@@ -193,6 +193,48 @@ g = lambda k: [r[k] for r in pos]
 ax[1].plot(Ls, g('B'), c='#D55E00', label='Intensity, $B$'); ax[1].plot(Ls, g('S2'), c='#D55E00', ls='-.', label='Intensity, $S^2$'); ax[1].plot(Ls, g('C'), c='#0072B2', ls='--', label='Coherence, $C$'); ax[1].plot(Ls, g('F'), 'k:', label='Full field, $F$')
 ax[1].set(xlabel='Obstacle distance $L$ (mm)', ylabel='Similarity to the clear beam', ylim=(0.2, 1.03), title='(b)'); ax[1].legend(fontsize=6.5, frameon=False, loc='lower left', bbox_to_anchor=(0.0, 0.06))
 plt.tight_layout(); plt.savefig(f'{OUT}/Fig3_control.pdf'); plt.close()
+import scipy.fft as sfft
+from matplotlib.textpath import TextPath
+from matplotlib.font_manager import FontProperties
+# Partially coherent image link: Gaussian source, letter-shaped coherence spectrum (coherence area 0.52 mm^2),
+# half-plane obstacle at distance eta*f from a lens, observation in its focal plane, with and without cross-phase.
+def letter(QX,QY,area,ch='S'):
+    # binary letter of the given area in wave-vector space, centred on its centroid
+    p=TextPath((0,0),ch,size=1,prop=FontProperties(family='DejaVu Sans',weight='bold')); bb=p.get_extents()
+    g=np.linspace(-1,1,801); X,Y=np.meshgrid(g,g); c=np.array([(bb.x0+bb.x1)/2,(bb.y0+bb.y1)/2])
+    m=p.contains_points(np.c_[X.ravel()+c[0],Y.ravel()+c[1]]).reshape(X.shape); s=np.sqrt(area/(m.sum()*(g[1]-g[0])**2))
+    return p.contains_points(np.c_[QX.ravel()/s+c[0],QY.ravel()/s+c[1]]).reshape(QX.shape)
+def link(etas,us,L=10.,N=1600,f=250.,lam=532e-6,area=0.52,seed=0,K=64):
+    k=2*np.pi/lam; x=(np.arange(N)-N//2+0.5)*L/N; X,Y=np.meshgrid(x,x); q=(np.arange(N)-N//2)*2*np.pi/L; dq=2*np.pi/L; j=np.arange(-40,41)*dq; JX,JY=np.meshgrid(j,j); S=letter(JX,JY,(2*np.pi)**2/area)
+    K_=np.c_[JX[S],JY[S]]; a=np.exp(-(X**2+Y**2)/4); a/=np.linalg.norm(a)
+    F=lambda u: sfft.fftshift(sfft.fft2(u,norm='ortho',workers=-1)); Fi=lambda u: sfft.ifft2(sfft.ifftshift(u),norm='ortho',workers=-1)
+    out=[]
+    for u in us:
+        crop=(abs(q)<40) if u==0 else (abs(q)<300); st=1 if u==0 else 3; idx=np.where(crop)[0][::st]; ix=np.ix_(idx,idx)
+        def modes(eta):
+            M=np.empty((len(K_),len(idx)**2),np.complex64); P=0; tot=np.zeros(len(idx)**2)
+            c=None if eta in (None,0) else np.exp(0.5j*k*(1/(eta*f)-1/f)*(X**2+Y**2))
+            for n,(kx,ky) in enumerate(K_):
+                e=a*np.exp(1j*(kx*X+ky*Y+u*X*Y))
+                if eta==0: e=e*(Y>=0)
+                elif eta is not None: G=F(c*e); G=G*(q>=0)[:,None]; e=Fi(G)*c.conj()
+                P+=np.linalg.norm(e)**2/len(K_); M[n]=(F(e)[ix]/np.sqrt(len(K_))).ravel()
+            return M/np.sqrt(P),P
+        A,_=modes(None); I=(abs(A)**2).sum(0)
+        for eta in etas:
+            C,P=modes(eta); J=(abs(C)**2).sum(0); lit=(I>1e-3*I.max())&(J>1e-3*J.max()); rng=np.random.default_rng(seed)
+            w=np.where(lit,J,0); cs=[]
+            for i0 in rng.choice(w.size,K,p=w/w.sum()):
+                d=[abs(M[:,lit].T@M[:,i0].conj())**2/(H[lit]*H[i0]) for M,H in ((A,I),(C,J))]; cs.append(cosine(*d))
+            # full-field fidelity from the stored modes (only if the crop keeps all of the light)
+            F_=float(np.linalg.svd(A.conj()@C.T,compute_uv=False).sum()**2)
+            out.append(dict(u=u,eta=eta,P=float(P),F=F_*st**4,B=bhatt(I,J),C=float(np.mean(cs)),Cmin=min(cs),Cmax=max(cs),kept=float(J.sum()*st**2)))
+            log('link',{a:round(b,4) for a,b in out[-1].items()})
+    return len(K_),out
+for _v in ('A', 'C', 'E', 'S0', 'C0', 'R', 'D'): globals().pop(_v, None)   # free memory
+n_modes, rows = link((0, .5, .8, .98), (0, 60.)); _, wide = link((0, .5), (60.,), L=12., N=1920)
+for r in rows + wide: assert abs(r['F']-r['P']) < 2e-3 and r['B'] >= r['P']-1e-3
+RES['link'] = dict(modes=n_modes, rows=rows, wider_window=wide)
 f = lambda s: eval_laguerre(5, s)**2*np.exp(-s); PL = [quad(f, a, 120, limit=400)[0] for a in roots_laguerre(5)[0]]
 h = lambda r: j0(44*r)**2*np.exp(-2*r*r/0.25)*r; tot = quad(h, 0, 3, limit=800)[0]; PB = [quad(h, a, 3, limit=800)[0]/tot for a in jn_zeros(0, 5)/44]
 log('LG', np.round(PL, 3)); log('BG', np.round(PB, 3)); RES['zeros'] = dict(LG=PL, BG=PB)
